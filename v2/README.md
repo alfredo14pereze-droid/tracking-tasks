@@ -130,6 +130,9 @@ Las migraciones de `sql/` las corre Alfredo a mano en el SQL Editor de Supabase.
   7 colores fijos a las 7 categorías de más gasto histórico + gris "Otros"; centro = total y ↑/↓ vs. promedio de los
   últimos 3 periodos con gastos (en curso: a la misma altura de días). Tocar segmento/fila filtra: total, su promedio,
   presupuesto y movimientos; "Otros" se desglosa. Selección y periodo en `state` (no se guardan).
+- **Estado de cuenta (PDF) viejo (28-nov-2026):** casilla "Ya estaba incluido en el saldo" (como en Pegar movimientos):
+  ajusta `opening_balance_cents` (+gastos −ingresos registrados) para que el saldo de hoy no cambie. Viene marcada si
+  todo el PDF es de antes de `assumptions.start_date`. Sirve para cargar meses pasados solo al historial (dona, promedios).
 
 ### Gym, voz y privacidad (5-nov-2026)
 - **Entreno:** Enter pasa de kg → reps; Enter en reps marca la serie y salta a la siguiente (inputs `type=number` para que el

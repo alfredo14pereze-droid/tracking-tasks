@@ -1,9 +1,9 @@
 // Estado de cuenta con IA: subes el PDF, Claude extrae los movimientos y marca cuáles ya tenías;
 // tú eliges cuáles registrar. Usa las mismas tablas (transactions) que el resto de Finanzas.
-import { dbPost } from '../db.js?v=202611281719';
-import { escapeHTML, localDate, showToast, openModal, closeModal } from '../util.js?v=202611281719';
-import { ask, withBusy, aiLabel } from '../ia.js?v=202611281719';
-import * as F from '../fin.js?v=202611281719';
+import { dbPost, dbPatch } from '../db.js?v=202611281724';
+import { escapeHTML, localDate, showToast, openModal, closeModal } from '../util.js?v=202611281724';
+import { ask, withBusy, aiLabel } from '../ia.js?v=202611281724';
+import * as F from '../fin.js?v=202611281724';
 
 const TYPE = { expense: 'Gasto', income: 'Ingreso', payment: 'Pago a tarjeta', transfer_out: 'Transferencia enviada', transfer_in: 'Transferencia recibida', fee: 'Comisión' };
 const MATCH = { nuevo: 'Nuevo', ya_registrado: 'Ya lo tenías', posible_duplicado: '¿Duplicado?' };
@@ -60,6 +60,9 @@ function showResults(f, acc, res, onDone) {
     return `<option value="">Sin categoría</option>${F.activeCats(f, kind).map(c => `<option value="${escapeHTML(c.id)}"${c.id === pre ? ' selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}`;
   };
   const s = res.summary || {};
+  // Si todo el estado es de antes de tus saldos reales (assumptions.start_date), esos movimientos ya están en el saldo.
+  const st = F.startDate(f), stStr = st ? localDate(st) : null;
+  const keepDefault = !!stStr && txs.length > 0 && txs.every(t => String(t.date) < stStr);
   openModal(`Estado de cuenta · ${acc.name}`, `
     <div class="stats3" style="border-top:none;padding-top:0">
       <div><span>Periodo</span><strong style="font-size:14px">${escapeHTML(res.period || '—')}</strong></div>
@@ -76,7 +79,9 @@ function showResults(f, acc, res, onDone) {
         ${importable(t) ? `<label class="sr-only" for="stc${i}">Categoría</label><select class="field st-cat" id="stc${i}" data-stcat="${i}">${optionsFor(t)}</select>` : `<span class="small">${t.type === 'payment' ? 'Los pagos a tarjeta se registran como transferencia desde tu cuenta.' : 'Las transferencias entre tus cuentas regístralas en Movimientos.'}</span>`}
       </div>
       <span class="st-amt${t.type === 'income' ? ' pos' : ''}">${t.type === 'income' ? '+' : '−'}${money(t.amount)}</span>
-    </div>`).join('') || '<div class="small">No encontré movimientos en el PDF.</div>'}</div>`,
+    </div>`).join('') || '<div class="small">No encontré movimientos en el PDF.</div>'}</div>
+    <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="stKeep"${keepDefault ? ' checked' : ''}> Ya estaba incluido en el saldo (no cambiar el saldo de hoy de ${escapeHTML(acc.name)})</label>
+    <p class="small" style="margin:0">Márcala para estados de cuenta viejos${stStr ? ` (de antes del ${escapeHTML(st.toLocaleDateString('es-MX', { day: 'numeric', month: 'long' }))}, cuando capturaste tus saldos reales)` : ''}: solo se agregan al historial de gastos.</p>`,
     `<button type="button" class="btn-primary" id="stSave">Registrar seleccionados</button>`);
   const count = () => { const n = document.querySelectorAll('#modal [data-st]:checked').length; document.getElementById('stSave').textContent = n ? `Registrar ${n} seleccionado${n === 1 ? '' : 's'}` : 'Registrar seleccionados'; };
   document.querySelectorAll('#modal [data-st]').forEach(c => c.onchange = count); count();
@@ -92,6 +97,12 @@ function showResults(f, acc, res, onDone) {
     try {
       const created = await withBusy(e.currentTarget, 'Guardando…', () => dbPost('transactions', rows));
       f.tx.push(...created);
+      if (document.getElementById('stKeep')?.checked) { // el saldo de hoy no cambia: ya incluía estos movimientos
+        const net = created.reduce((x, t) => x + (t.type === 'income' ? -1 : 1) * (Number(t.amount_cents) || 0), 0);
+        const opening = (Number(acc.opening_balance_cents) || 0) + net;
+        try { await dbPatch('accounts', { opening_balance_cents: opening }, `?id=eq.${acc.id}`); acc.opening_balance_cents = opening; }
+        catch { showToast('Se registraron, pero no pude ajustar el saldo inicial: revísalo en Saldos reales', 'error'); }
+      }
       closeModal(); showToast(`${created.length} movimiento${created.length === 1 ? '' : 's'} registrado${created.length === 1 ? '' : 's'}`);
       onDone();
     } catch { showToast('No se pudieron registrar', 'error'); }
