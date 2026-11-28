@@ -128,7 +128,7 @@ Las migraciones de `sql/` las corre Alfredo a mano en el SQL Editor de Supabase.
   (localStorage `v2OverOff` = 'AAAA-MM'). Tarjeta "Gastos" (arriba de Presupuesto): dona SVG por categoría con ‹ › por
   periodos (`F.periodRangeAt`), gasto con la regla de `F.totals` (`F.spendByCat`/`F.isSpendTx`, cuadra con "Ahorrado");
   7 colores fijos a las 7 categorías de más gasto histórico + gris "Otros"; centro = total y ↑/↓ vs. promedio de los
-  últimos 3 periodos con gastos (en curso: a la misma altura de días). Tocar segmento/fila filtra: total, su promedio,
+  últimos 3 periodos con gastos desde `AVG_FROM` = oct-2026, cuando empezó a trabajar (en curso: a la misma altura de días). Tocar segmento/fila filtra: total, su promedio,
   presupuesto y movimientos; "Otros" se desglosa. Selección y periodo en `state` (no se guardan).
 - **Estado de cuenta (PDF) viejo (28-nov-2026):** casilla "Ya estaba incluido en el saldo" (como en Pegar movimientos):
   ajusta `opening_balance_cents` (+gastos −ingresos registrados) para que el saldo de hoy no cambie. Viene marcada si

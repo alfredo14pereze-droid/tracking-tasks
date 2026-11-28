@@ -1,12 +1,12 @@
 // Finanzas v2: mismas tablas que v1 (accounts, transactions, budgets, money_goals…).
 // Escribe con actualización optimista + rollback + toast, como v1.
-import { dbPost, dbPatch, dbDelete, dbUpsert, SUPABASE_URL, SUPABASE_KEY } from '../db.js?v=202611281724';
-import { syncYields, yieldAccounts, monthYield, pendingYield } from '../rendimientos.js?v=202611281724';
-import { bindDictation, escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611281724';
-import { FIN_TABS } from '../finclasica.js?v=202611281724';
-import { openStatement } from './estado.js?v=202611281724';
-import { ask, withBusy, aiLabel } from '../ia.js?v=202611281724';
-import * as F from '../fin.js?v=202611281724';
+import { dbPost, dbPatch, dbDelete, dbUpsert, SUPABASE_URL, SUPABASE_KEY } from '../db.js?v=202611281739';
+import { syncYields, yieldAccounts, monthYield, pendingYield } from '../rendimientos.js?v=202611281739';
+import { bindDictation, escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611281739';
+import { FIN_TABS } from '../finclasica.js?v=202611281739';
+import { openStatement } from './estado.js?v=202611281739';
+import { ask, withBusy, aiLabel } from '../ia.js?v=202611281739';
+import * as F from '../fin.js?v=202611281739';
 
 const PERIODS = { mes: 'Mes', trimestre: 'Trimestre', anio: 'Año' };
 const ACC_KIND = { debit: 'Débito', credit: 'Crédito', savings: 'Ahorro', investment: 'Inversión', cash: 'Efectivo' };
@@ -406,6 +406,8 @@ function overBanner(f) {
 // El color sigue a la categoría: los 7 slots van a las 7 categorías con más gasto histórico; el resto es "Otros".
 const DONUT_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
 const OTHER_COLOR = '#9a9a9a';
+// Desde aquí cuenta el promedio (empezaste a trabajar en oct-2026; antes gastabas menos porque recibías menos).
+const AVG_FROM = '2026-10-01';
 const UNIT = { mes: ['mes', 'meses'], trimestre: ['trimestre', 'trimestres'], anio: ['año', 'años'] };
 const keyOf = id => 'c:' + (id ?? '');
 const sumMap = m => { let s = 0; for (const v of m.values()) s += v; return s; };
@@ -428,7 +430,7 @@ function spendAvg(f, r, key, slots) {
   const got = [];
   for (let k = 1; k <= 60 && got.length < 3; k++) {
     const p = F.periodRangeAt(r.kind, r.offset - k);
-    if (p.to <= first) break;
+    if (p.to <= first || p.from < AVG_FROM) break;
     const full = F.spendByCat(f, p);
     if (sumMap(full) <= 0) continue;
     const to = addDays(p.from, days) < p.to ? addDays(p.from, days) : p.to;
