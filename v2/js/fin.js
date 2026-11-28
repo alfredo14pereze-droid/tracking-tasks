@@ -1,7 +1,7 @@
 // Finanzas: carga y cálculos. Usa las MISMAS tablas y fórmulas que v1 (index.html,
 // sección "FINANZAS"), para que v1 y v2 den los mismos saldos. Montos en centavos.
-import { safeGet } from './db.js?v=202611271017';
-import { localDate } from './util.js?v=202611271017';
+import { safeGet } from './db.js?v=202611281719';
+import { localDate } from './util.js?v=202611281719';
 
 export async function loadFinance() {
   const [accounts, categories, tx, budgets, goals, positions, valuations, cards, captures, tokens, cardMap, attempts, incomes, assumptions, contribs] = await Promise.all([
@@ -77,6 +77,24 @@ export function periodRange(kind) {
   return { from: monthStartStr(0), to: monthStartStr(1), months: 1, label: `en ${monthName(0)}` };
 }
 export const inRange = (t, r) => t.occurred_on >= r.from && t.occurred_on < r.to;
+// Mismo tipo de periodo, `offset` periodos antes (−1 = el anterior). name = "octubre", "jul–sep 2026", "2025".
+export function periodRangeAt(kind, offset = 0) {
+  const now = new Date(), y0 = now.getFullYear();
+  if (kind === 'trimestre') {
+    const a = new Date(y0, Math.floor(now.getMonth() / 3) * 3 + offset * 3, 1);
+    const b = new Date(a.getFullYear(), a.getMonth() + 3, 1);
+    const m = d => d.toLocaleDateString('es-MX', { month: 'short' }).replace('.', '');
+    const name = `${m(a)}–${m(new Date(a.getFullYear(), a.getMonth() + 2, 1))} ${a.getFullYear()}`;
+    return { from: localDate(a), to: localDate(b), months: 3, kind, offset, name, label: offset ? `en ${name}` : 'este trimestre' };
+  }
+  if (kind === 'anio') {
+    const y = y0 + offset;
+    return { from: `${y}-01-01`, to: `${y + 1}-01-01`, months: 12, kind, offset, name: String(y), label: `en ${y}` };
+  }
+  const a = new Date(y0, now.getMonth() + offset, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 1);
+  const name = a.toLocaleDateString('es-MX', { month: 'long' }) + (a.getFullYear() !== y0 ? ` ${a.getFullYear()}` : '');
+  return { from: localDate(a), to: localDate(b), months: 1, kind: 'mes', offset, name, label: `en ${name}` };
+}
 
 // ── Cuentas ──────────────────────────────────────────
 export const isLoan = a => a && (a.kind === 'lent' || a.kind === 'borrowed');
@@ -198,6 +216,42 @@ export function budgetRows(f, r) {
       .reduce((s, t) => s + (t.type === 'expense' ? 1 : -1) * (Number(t.amount_cents) || 0), 0);
     return { cat: c, budget: Number(b.amount_cents) * r.months, spent };
   }).filter(Boolean).sort((a, b) => b.spent / b.budget - a.spent / a.budget);
+}
+// Presupuesto vigente en el mes `ms` (día 1): la fila más reciente con month <= ms. null = sin presupuesto.
+export function budgetAt(f, catId, ms) {
+  const b = f.budgets.filter(x => x.category_id === catId && x.month <= ms).sort((a, c) => a.month < c.month ? 1 : -1)[0];
+  return b && Number(b.amount_cents) > 0 ? b : null;
+}
+// Categorías donde el mes pasado gastaste más que el presupuesto de ESE mes, de la que más te pasaste a la que menos.
+export function overBudgetLastMonth(f) {
+  const ms = monthStartStr(-1), r = monthRangeOf(ms);
+  return f.categories.filter(c => c.kind === 'expense' && !c.archived).map(c => {
+    const b = budgetAt(f, c.id, ms);
+    if (!b) return null;
+    const spent = f.tx.filter(t => t.category_id === c.id && inRange(t, r) && (t.type === 'expense' || isRefund(f, t)))
+      .reduce((s, t) => s + (t.type === 'expense' ? 1 : -1) * (Number(t.amount_cents) || 0), 0);
+    const budget = Number(b.amount_cents);
+    return spent > budget ? { cat: c, spent, budget, over: spent - budget } : null;
+  }).filter(Boolean).sort((a, b) => b.over - a.over);
+}
+// Movimiento que cuenta como gasto con la MISMA regla que totals(): gasto o devolución (resta), sin cuentas
+// compartidas (owned_pct < 100) y sin transferencias.
+export const isSpendTx = (f, t) => !isShared(f, t.account_id) && (t.type === 'expense' || isRefund(f, t));
+// Gasto del periodo por categoría: Map(catId | null → centavos). La suma = totals(f, r).exp.
+export function spendByCat(f, r) {
+  const m = new Map();
+  for (const t of f.tx) {
+    if (!inRange(t, r) || !isSpendTx(f, t)) continue;
+    const k = t.category_id || null, amt = Number(t.amount_cents) || 0;
+    m.set(k, (m.get(k) || 0) + (t.type === 'expense' ? amt : -amt));
+  }
+  return m;
+}
+// Fecha del primer gasto registrado (para no promediar periodos sin historia).
+export function firstSpendDate(f) {
+  let d = null;
+  for (const t of f.tx) if (t.type === 'expense' && !isShared(f, t.account_id) && (!d || t.occurred_on < d)) d = t.occurred_on;
+  return d;
 }
 export function monthBudgetTotal(f) {
   return activeCats(f, 'expense').reduce((s, c) => s + (Number(currentBudget(f, c.id)?.amount_cents) || 0), 0);

@@ -1,8 +1,8 @@
 // Rutinas: lista (#rutinas) y editor de una rutina (#rutina/<id>).
 // Cada lugar de la rutina tiene series/reps/descanso y varias opciones de ejercicio.
-import { dbPost, dbPatch, dbDelete } from '../db.js?v=202611271017';
-import { escapeHTML, showToast, icon, openModal, closeModal } from '../util.js?v=202611271017';
-import * as S from '../salud.js?v=202611271017';
+import { dbPost, dbPatch, dbDelete } from '../db.js?v=202611281719';
+import { escapeHTML, showToast, icon, openModal, closeModal } from '../util.js?v=202611281719';
+import * as S from '../salud.js?v=202611281719';
 
 let st = null;
 let root = null;

@@ -1,12 +1,12 @@
 // Finanzas v2: mismas tablas que v1 (accounts, transactions, budgets, money_goals…).
 // Escribe con actualización optimista + rollback + toast, como v1.
-import { dbPost, dbPatch, dbDelete, dbUpsert, SUPABASE_URL, SUPABASE_KEY } from '../db.js?v=202611271017';
-import { syncYields, yieldAccounts, monthYield, pendingYield } from '../rendimientos.js?v=202611271017';
-import { bindDictation, escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611271017';
-import { FIN_TABS } from '../finclasica.js?v=202611271017';
-import { openStatement } from './estado.js?v=202611271017';
-import { ask, withBusy, aiLabel } from '../ia.js?v=202611271017';
-import * as F from '../fin.js?v=202611271017';
+import { dbPost, dbPatch, dbDelete, dbUpsert, SUPABASE_URL, SUPABASE_KEY } from '../db.js?v=202611281719';
+import { syncYields, yieldAccounts, monthYield, pendingYield } from '../rendimientos.js?v=202611281719';
+import { bindDictation, escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611281719';
+import { FIN_TABS } from '../finclasica.js?v=202611281719';
+import { openStatement } from './estado.js?v=202611281719';
+import { ask, withBusy, aiLabel } from '../ia.js?v=202611281719';
+import * as F from '../fin.js?v=202611281719';
 
 const PERIODS = { mes: 'Mes', trimestre: 'Trimestre', anio: 'Año' };
 const ACC_KIND = { debit: 'Débito', credit: 'Crédito', savings: 'Ahorro', investment: 'Inversión', cash: 'Efectivo' };
@@ -15,7 +15,7 @@ const BRAND = [ // color del cuadrito de cada cuenta (mockup)
 ];
 const RPC_URL = `${SUPABASE_URL}/rest/v1/rpc/capture_wallet_tx`;
 
-let state = { f: null, period: 'mes', showAll: false, aiCats: {} };
+let state = { f: null, period: 'mes', showAll: false, aiCats: {}, donutOff: 0, donutSel: null };
 let rootEl = null;
 
 function readPeriod() { try { return localStorage.getItem('v2FinPeriod') || 'mes'; } catch { return 'mes'; } }
@@ -27,6 +27,7 @@ export async function show(el, isCurrent = () => true) {
   rootEl = el;
   state.period = PERIODS[readPeriod()] ? readPeriod() : 'mes';
   state.showAll = false;
+  state.donutOff = 0; state.donutSel = null;
   state.f = f;
   paint();
   // Rendimientos del mes: se calculan después de pintar para no hacer esperar la pantalla.
@@ -387,6 +388,168 @@ function attemptsHTML(list) {
     }).join('')}</ul>` : '<p class="small" style="margin:6px 0 0">Todavía no llega ninguno desde que se activó la bitácora. Si pagas y no aparece nada aquí, el iPhone no corrió el Atajo.</p>'}
   </details>`;
 }
+// ── Aviso "te pasaste el mes pasado" (se oculta por mes: localStorage v2OverOff = 'AAAA-MM') ──
+const overOff = () => { try { return localStorage.getItem('v2OverOff'); } catch { return null; } };
+function overBanner(f) {
+  const ym = F.monthStartStr(0).slice(0, 7);
+  if (overOff() === ym) return '';
+  const rows = F.overBudgetLastMonth(f);
+  if (!rows.length) return '';
+  const parts = rows.map((x, i) => `${escapeHTML(x.cat.name)} (+${F.fmtMoney0(x.over)}${i === 0 ? ` · ${F.fmtMoney0(x.spent)} de ${F.fmtMoney0(x.budget)}` : ''})`);
+  return `<div class="error-box over-box" role="status">
+    <p>En ${escapeHTML(F.monthName(-1))} te pasaste en: ${parts.join(', ')}. Intenta bajarle este mes 💪</p>
+    <button type="button" class="over-x" data-over-off="${ym}" aria-label="Ocultar este aviso">✕</button>
+  </div>`;
+}
+
+// ── Tarjeta "Gastos" con dona ────────────────────────
+// El color sigue a la categoría: los 7 slots van a las 7 categorías con más gasto histórico; el resto es "Otros".
+const DONUT_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
+const OTHER_COLOR = '#9a9a9a';
+const UNIT = { mes: ['mes', 'meses'], trimestre: ['trimestre', 'trimestres'], anio: ['año', 'años'] };
+const keyOf = id => 'c:' + (id ?? '');
+const sumMap = m => { let s = 0; for (const v of m.values()) s += v; return s; };
+function colorSlots(f) {
+  return [...F.spendByCat(f, { from: '0000-01-01', to: '9999-12-31' }).entries()]
+    .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, DONUT_COLORS.length).map(([id]) => id);
+}
+// ¿El movimiento / la categoría id entra en la clave (c:<id> u "otros")?
+const keyHas = (key, id, slots) => key === 'otros' ? !slots.includes(id) : key === keyOf(id);
+function keyValue(map, key, slots) { let s = 0; for (const [id, v] of map) if (keyHas(key, id, slots)) s += v; return s; }
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return localDate(d); };
+const daysFrom = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
+// Promedio de los últimos 3 periodos del mismo tipo con gastos (sin ir antes del primer gasto). Si el periodo va
+// en curso, `part` es lo que llevabas a la misma altura (mismos días transcurridos) en cada uno.
+function spendAvg(f, r, key, slots) {
+  const first = F.firstSpendDate(f), today = localDate();
+  if (!first) return null;
+  const running = today >= r.from && today < r.to, days = daysFrom(r.from, today) + 1;
+  const val = m => key ? keyValue(m, key, slots) : sumMap(m);
+  const got = [];
+  for (let k = 1; k <= 60 && got.length < 3; k++) {
+    const p = F.periodRangeAt(r.kind, r.offset - k);
+    if (p.to <= first) break;
+    const full = F.spendByCat(f, p);
+    if (sumMap(full) <= 0) continue;
+    const to = addDays(p.from, days) < p.to ? addDays(p.from, days) : p.to;
+    got.push({ full: val(full), part: running ? val(F.spendByCat(f, { from: p.from, to })) : val(full) });
+  }
+  if (!got.length) return null;
+  const avg = a => Math.round(a.reduce((s, x) => s + x, 0) / got.length);
+  return { n: got.length, full: avg(got.map(x => x.full)), part: avg(got.map(x => x.part)), running };
+}
+function cmpHTML(cur, h) {
+  if (!h || h.part <= 0) return '';
+  const p = (cur - h.part) / h.part * 100;
+  if (Math.abs(p) < 0.5) return '<div class="don-cmp">= igual que tu promedio</div>';
+  return p < 0 ? `<div class="don-cmp" style="color:var(--positive)">↓ ${Math.abs(p).toFixed(0)}% abajo de tu promedio</div>`
+    : `<div class="don-cmp" style="color:var(--alert)">↑ ${p.toFixed(0)}% arriba de tu promedio</div>`;
+}
+function avgLine(h, kind) {
+  if (!h || h.full <= 0) return '';
+  const u = UNIT[kind];
+  return `<div class="small don-avg">Promedio: ${F.fmtMoney0(h.full)} por ${u[0]} (${h.n === 1 ? `último ${u[0]}` : `últimos ${h.n} ${u[1]}`})${h.running ? ` · a estas alturas ${F.fmtMoney0(h.part)}` : ''}</div>`;
+}
+function donutSVG(segs, hiKey) {
+  const C = 100, R = 96, r0 = 62, pos = segs.reduce((s, x) => s + x.v, 0);
+  if (!pos) return `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="79" fill="none" stroke="var(--line)" stroke-width="34"/></svg>`;
+  const pt = (rad, a) => `${(C + rad * Math.cos(a)).toFixed(2)} ${(C + rad * Math.sin(a)).toFixed(2)}`;
+  let a = -Math.PI / 2;
+  const paths = segs.map(s => {
+    const da = s.v / pos * 2 * Math.PI, a1 = a + da, big = da > Math.PI ? 1 : 0;
+    const d = segs.length === 1
+      ? `M${C} ${C - R}A${R} ${R} 0 1 1 ${C} ${C + R}A${R} ${R} 0 1 1 ${C} ${C - R}ZM${C} ${C - r0}A${r0} ${r0} 0 1 0 ${C} ${C + r0}A${r0} ${r0} 0 1 0 ${C} ${C - r0}Z`
+      : `M${pt(R, a)}A${R} ${R} 0 ${big} 1 ${pt(R, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${big} 0 ${pt(r0, a)}Z`;
+    a = a1;
+    const tip = `${s.name}: ${F.fmtMoney0(s.v)} (${(s.v / pos * 100).toFixed(0)}%)`;
+    return `<path d="${d}" fill="${s.color}" fill-rule="evenodd" class="dseg${hiKey && hiKey !== s.key ? ' dim' : ''}" data-seg="${escapeHTML(s.key)}" role="button" tabindex="0" aria-label="${escapeHTML(tip)}"><title>${escapeHTML(tip)}</title></path>`;
+  }).join('');
+  return `<svg viewBox="0 0 200 200">${paths}</svg>`;
+}
+const legRow = (s, pos, hiKey) => `<button type="button" class="dleg${hiKey && hiKey !== s.key ? ' dim' : ''}" data-seg="${escapeHTML(s.key)}" aria-pressed="${hiKey === s.key}">
+  <span class="dsw" style="background:${s.color}" aria-hidden="true"></span><span class="dleg-name">${escapeHTML(s.name)}</span>
+  <span class="dleg-amt">${F.fmtMoney0(s.v)}</span><span class="dleg-pct">${pos > 0 ? Math.round(s.v / pos * 100) : 0}%</span></button>`;
+
+function spendCard(f) {
+  const r = F.periodRangeAt(state.period, state.donutOff);
+  const slots = colorSlots(f), map = F.spendByCat(f, r), total = sumMap(map);
+  const segs = slots.map((id, i) => ({ key: keyOf(id), id, name: F.catName(f, id), color: DONUT_COLORS[i], v: map.get(id) || 0 }))
+    .filter(s => s.v > 0).sort((a, b) => b.v - a.v);
+  const otherIds = [...map.keys()].filter(id => !slots.includes(id));
+  const otherV = otherIds.reduce((s, id) => s + map.get(id), 0);
+  if (otherV > 0) segs.push({ key: 'otros', name: 'Otros', color: OTHER_COLOR, v: otherV });
+  const pos = segs.reduce((s, x) => s + x.v, 0);
+  // Selección: c:<id> u "otros". Una categoría que vive en "Otros" ilumina el segmento de Otros.
+  let sel = state.donutSel;
+  if (sel && sel !== 'otros' && !segs.some(s => s.key === sel) && !otherIds.some(id => keyOf(id) === sel)) sel = null;
+  const inOther = sel && sel !== 'otros' && !segs.some(s => s.key === sel);
+  const hiKey = sel ? (inOther ? 'otros' : sel) : null;
+  const selId = sel && sel !== 'otros' ? (sel.slice(2) || null) : undefined;
+  const selCat = selId !== undefined ? f.categories.find(c => String(c.id) === String(selId)) : null;
+  const selName = sel === 'otros' ? 'Otros' : selId !== undefined ? (selCat ? selCat.name : 'Sin categoría') : '';
+  const cur = sel ? keyValue(map, sel, slots) : total;
+  const hist = spendAvg(f, r, sel, slots);
+  const first = F.firstSpendDate(f), prevP = F.periodRangeAt(r.kind, r.offset - 1);
+  const canPrev = !!first && prevP.to > first;
+
+  let below;
+  if (!sel) {
+    below = segs.length ? `<div class="dlegs">${segs.map(s => legRow(s, pos, null)).join('')}</div>` : '';
+  } else {
+    const b = selCat ? F.budgetAt(f, selCat.id, r.from.slice(0, 8) + '01') : null;
+    const subs = sel === 'otros' ? otherIds.filter(id => map.get(id) > 0).sort((a, c) => map.get(c) - map.get(a))
+      .map(id => ({ key: keyOf(id), name: F.catName(f, id), color: OTHER_COLOR, v: map.get(id) })) : [];
+    const txs = f.tx.filter(t => F.inRange(t, r) && F.isSpendTx(f, t) && keyHas(sel, t.category_id || null, slots));
+    const caps = F.captureByTx(f);
+    below = `<div style="display:flex;gap:4px 16px;flex-wrap:wrap">
+        <button type="button" class="btn-link" data-seg-all>← Todas</button>
+        ${inOther ? '<button type="button" class="btn-link" data-seg="otros">← Otros</button>' : ''}
+      </div>
+      ${b ? budgetRow({ cat: { name: `Presupuesto ${r.label}` }, budget: Number(b.amount_cents) * r.months, spent: cur }) : ''}
+      ${subs.length ? `<div class="dlegs">${subs.map(s => legRow(s, otherV, null)).join('')}</div>` : ''}
+      <div>${txs.length ? txs.slice(0, 50).map(t => txRow(f, t, caps)).join('') : '<div class="empty">Sin movimientos.</div>'}
+      ${txs.length > 50 ? `<div class="empty">Mostrando 50 de ${txs.length}.</div>` : ''}</div>`;
+  }
+
+  return `<section class="card" id="spendCard" aria-labelledby="donT" style="gap:14px">
+    <div class="card-head">
+      <h2 id="donT">Gastos</h2>
+      <div class="don-nav">
+        <button type="button" class="icon-btn" data-don-off="-1" aria-label="Periodo anterior"${canPrev ? '' : ' disabled'}>‹</button>
+        <span class="don-per">${escapeHTML(r.offset ? r.name : r.label.replace(/^en /, ''))}</span>
+        <button type="button" class="icon-btn" data-don-off="1" aria-label="Periodo siguiente"${r.offset < 0 ? '' : ' disabled'}>›</button>
+      </div>
+    </div>
+    ${total || segs.length ? `<div class="don-wrap">
+      ${donutSVG(segs, hiKey)}
+      <div class="don-center">
+        ${sel ? `<div class="don-name">${escapeHTML(selName)}</div>` : ''}
+        <div class="don-total">${F.fmtMoney0(cur)}</div>
+        ${cmpHTML(cur, hist)}
+      </div>
+    </div>
+    ${avgLine(hist, r.kind)}
+    ${below}` : `<div class="empty">Sin gastos ${escapeHTML(r.label)}.</div>`}
+  </section>`;
+}
+function paintSpend() {
+  const el = rootEl.querySelector('#spendCard');
+  if (!el) return;
+  el.outerHTML = spendCard(state.f);
+  bindSpend();
+}
+function bindSpend() {
+  const card = rootEl.querySelector('#spendCard');
+  if (!card) return;
+  card.querySelectorAll('[data-don-off]').forEach(b => b.onclick = () => {
+    state.donutOff = Math.min(0, state.donutOff + Number(b.dataset.donOff)); paintSpend();
+  });
+  card.querySelectorAll('[data-seg]').forEach(el => {
+    el.onclick = () => { const k = el.dataset.seg; state.donutSel = state.donutSel === k && el.tagName === 'path' ? null : k; paintSpend(); };
+    if (el.tagName === 'path') el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.onclick(); } };
+  });
+  card.querySelector('[data-seg-all]')?.addEventListener('click', () => { state.donutSel = null; paintSpend(); });
+}
 
 // ── Pintar ───────────────────────────────────────────
 function paint() {
@@ -422,6 +585,8 @@ function paint() {
     <div class="seg" role="group" aria-label="Periodo">
       ${Object.entries(PERIODS).map(([k, v]) => `<button type="button" data-period="${k}" aria-pressed="${k === state.period}">${v}</button>`).join('')}
     </div>
+
+    ${overBanner(f)}
 
     <div class="fin-grid">
       <div class="fin-col">
@@ -465,6 +630,8 @@ function paint() {
       </div>
 
       <div class="fin-col">
+        ${spendCard(f)}
+
         <section class="card" aria-labelledby="budT" style="gap:14px">
           <div class="card-head"><h2 id="budT">Presupuesto por categoría</h2><a href="#finanzas/budget">Editar</a></div>
           ${budgets.length ? budgets.map(budgetRow).join('') : '<div class="small">Aún no hay presupuestos. <a href="#finanzas/budget">Configúralos aquí</a>.</div>'}
@@ -495,8 +662,13 @@ function paint() {
 
 function bind() {
   rootEl.querySelectorAll('[data-period]').forEach(b => b.onclick = () => {
-    state.period = b.dataset.period; savePeriod(state.period); paint();
+    state.period = b.dataset.period; savePeriod(state.period); state.donutOff = 0; state.donutSel = null; paint();
   });
+  rootEl.querySelector('[data-over-off]')?.addEventListener('click', e => {
+    try { localStorage.setItem('v2OverOff', e.currentTarget.dataset.overOff); } catch { /* sin storage */ }
+    e.currentTarget.closest('.over-box').remove();
+  });
+  bindSpend();
   rootEl.querySelector('[data-toggle-all]').onclick = () => { state.showAll = !state.showAll; paint(); };
   rootEl.querySelector('[data-add]').onclick = openExpense;
   rootEl.querySelector('[data-privacy]').onclick = () => { F.setPrivate(!F.isPrivate()); paint(); };

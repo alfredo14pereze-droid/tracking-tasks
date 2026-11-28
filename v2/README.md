@@ -123,6 +123,13 @@ Las migraciones de `sql/` las corre Alfredo a mano en el SQL Editor de Supabase.
   aportado, ≥50% en un fondo, valores sin actualizar). "Actualizar valores" guarda `position_valuations` del mes y puede
   leer una captura (asistente `fondos_leer`). "Explicar cómo van" (asistente `fondos`) es solo informativo: el prompt
   prohíbe recomendar comprar/vender/cambiar o sugerir productos.
+- **Aviso de sobregasto y dona de Gastos (28-nov-2026, Resumen):** debajo del selector de periodo, aviso "En [mes pasado]
+  te pasaste en…" con el presupuesto vigente ESE mes (`F.budgetAt`, `F.overBudgetLastMonth`); ✕ lo oculta ese mes
+  (localStorage `v2OverOff` = 'AAAA-MM'). Tarjeta "Gastos" (arriba de Presupuesto): dona SVG por categoría con ‹ › por
+  periodos (`F.periodRangeAt`), gasto con la regla de `F.totals` (`F.spendByCat`/`F.isSpendTx`, cuadra con "Ahorrado");
+  7 colores fijos a las 7 categorías de más gasto histórico + gris "Otros"; centro = total y ↑/↓ vs. promedio de los
+  últimos 3 periodos con gastos (en curso: a la misma altura de días). Tocar segmento/fila filtra: total, su promedio,
+  presupuesto y movimientos; "Otros" se desglosa. Selección y periodo en `state` (no se guardan).
 
 ### Gym, voz y privacidad (5-nov-2026)
 - **Entreno:** Enter pasa de kg → reps; Enter en reps marca la serie y salta a la siguiente (inputs `type=number` para que el

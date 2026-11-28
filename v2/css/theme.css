@@ -269,6 +269,30 @@ h1,h2{margin:0}
 .track{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
 .track > div{height:100%;background:var(--accent);border-radius:3px}
 .track > div.over{background:var(--over)}
+.over-box{display:flex;align-items:flex-start;gap:8px}
+.over-box p{margin:0;flex:1 1 auto;min-width:0;overflow-wrap:anywhere;padding-top:2px}
+.over-x{flex-shrink:0;width:44px;height:44px;margin:-12px -12px -12px 0;border:none;background:none;color:var(--alert);font-size:16px;cursor:pointer;border-radius:22px}
+.don-nav{display:flex;align-items:center;gap:4px;min-width:0}
+.don-nav .icon-btn{background:var(--bg);font-size:22px;line-height:1}
+.don-nav .icon-btn:disabled{opacity:.35;cursor:default}
+.don-per{font-size:13px;font-weight:500;color:var(--text-2);text-align:center;min-width:0;max-width:120px;overflow-wrap:anywhere}
+.don-wrap{position:relative;width:100%;max-width:240px;aspect-ratio:1;margin:0 auto}
+.don-wrap svg{display:block;width:100%;height:100%}
+.dseg{stroke:var(--card);stroke-width:2px;vector-effect:non-scaling-stroke;stroke-linejoin:round;cursor:pointer;transition:opacity .15s;outline:none}
+.dseg:focus-visible{stroke:var(--text)}
+.dim{opacity:.25}
+.don-center{position:absolute;inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;pointer-events:none;min-width:0}
+.don-name{font-size:12px;color:var(--text-2);font-weight:500;overflow-wrap:anywhere;max-width:100%}
+.don-total{font-size:22px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.don-cmp{font-size:11px;font-weight:600;line-height:1.25}
+.don-avg{text-align:center;margin-top:-6px}
+.dlegs{display:flex;flex-direction:column}
+.dleg{display:grid;grid-template-columns:12px minmax(0,1fr) auto 40px;align-items:center;gap:10px;min-height:44px;padding:0;border:none;border-top:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;width:100%}
+.dleg.dim{opacity:.4}
+.dsw{width:12px;height:12px;border-radius:3px}
+.dleg-name{overflow-wrap:anywhere}
+.dleg-amt{font-weight:600;white-space:nowrap}
+.dleg-pct{color:var(--text-2);text-align:right;font-size:13px}
 .tx{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
 .tx-ic{width:36px;height:36px;border-radius:12px;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .tx-ic svg{width:18px;height:18px}
