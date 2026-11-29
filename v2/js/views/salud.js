@@ -1,10 +1,10 @@
 // Salud: Ejercicio (rutina de hoy, semana, progreso), Actividad (metas + Whoop) y Sueño.
-import { dbPost, dbUpsert, dbDelete, callFunction } from '../db.js?v=202611281739';
-import { escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611281739';
-import { comidasHTML, bindComidas, openMeasures } from './comidas.js?v=202611281739';
-import { coachHTML, bindCoach } from './coach.js?v=202611281739';
-import * as S from '../salud.js?v=202611281739';
-import { exerciseArt } from '../ilustraciones.js?v=202611281739';
+import { dbPost, dbUpsert, dbDelete, callFunction } from '../db.js?v=202611281942';
+import { escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611281942';
+import { comidasHTML, bindComidas, openMeasures } from './comidas.js?v=202611281942';
+import { coachHTML, bindCoach } from './coach.js?v=202611281942';
+import * as S from '../salud.js?v=202611281942';
+import { exerciseArt } from '../ilustraciones.js?v=202611281942';
 
 const TABS = { ejercicio: 'Ejercicio', comidas: 'Comidas', actividad: 'Actividad', sueno: 'Sueño' };
 const DAY = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];

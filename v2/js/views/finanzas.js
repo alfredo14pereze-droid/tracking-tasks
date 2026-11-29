@@ -1,12 +1,12 @@
 // Finanzas v2: mismas tablas que v1 (accounts, transactions, budgets, money_goals…).
 // Escribe con actualización optimista + rollback + toast, como v1.
-import { dbPost, dbPatch, dbDelete, dbUpsert, SUPABASE_URL, SUPABASE_KEY } from '../db.js?v=202611281739';
-import { syncYields, yieldAccounts, monthYield, pendingYield } from '../rendimientos.js?v=202611281739';
-import { bindDictation, escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611281739';
-import { FIN_TABS } from '../finclasica.js?v=202611281739';
-import { openStatement } from './estado.js?v=202611281739';
-import { ask, withBusy, aiLabel } from '../ia.js?v=202611281739';
-import * as F from '../fin.js?v=202611281739';
+import { dbPost, dbPatch, dbDelete, dbUpsert, SUPABASE_URL, SUPABASE_KEY } from '../db.js?v=202611281942';
+import { syncYields, yieldAccounts, monthYield, pendingYield } from '../rendimientos.js?v=202611281942';
+import { bindDictation, escapeHTML, localDate, showToast, icon, openModal, closeModal } from '../util.js?v=202611281942';
+import { FIN_TABS } from '../finclasica.js?v=202611281942';
+import { openStatement } from './estado.js?v=202611281942';
+import { ask, withBusy, aiLabel } from '../ia.js?v=202611281942';
+import * as F from '../fin.js?v=202611281942';
 
 const PERIODS = { mes: 'Mes', trimestre: 'Trimestre', anio: 'Año' };
 const ACC_KIND = { debit: 'Débito', credit: 'Crédito', savings: 'Ahorro', investment: 'Inversión', cash: 'Efectivo' };
@@ -522,7 +522,8 @@ function spendCard(f) {
         <button type="button" class="icon-btn" data-don-off="1" aria-label="Periodo siguiente"${r.offset < 0 ? '' : ' disabled'}>›</button>
       </div>
     </div>
-    ${total || segs.length ? `<div class="don-wrap">
+    ${total || segs.length ? `${avgLine(hist, r.kind)}
+    <div class="don-wrap">
       ${donutSVG(segs, hiKey)}
       <div class="don-center">
         ${sel ? `<div class="don-name">${escapeHTML(selName)}</div>` : ''}
@@ -530,7 +531,6 @@ function spendCard(f) {
         ${cmpHTML(cur, hist)}
       </div>
     </div>
-    ${avgLine(hist, r.kind)}
     ${below}` : `<div class="empty">Sin gastos ${escapeHTML(r.label)}.</div>`}
   </section>`;
 }
