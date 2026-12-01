@@ -169,7 +169,7 @@ h1,h2,h3,h4{font-family:'Syne',sans-serif}
 .task-check svg{width:12px;height:12px;fill:white;opacity:0}
 
 .task-body{flex:1;min-width:0}
-.task-title{font-size:15px;font-weight:600;line-height:1.4;color:var(--text)}
+.task-title{overflow-wrap:anywhere;font-size:15px;font-weight:600;line-height:1.4;color:var(--text)}
 .task-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
 .task-tag{padding:2px 8px;border-radius:20px;font-size:11px;background:var(--bg4);color:var(--text2)}
 .task-project-tag{padding:2px 8px;border-radius:20px;font-size:11px;color:white}
@@ -319,7 +319,7 @@ h1,h2,h3,h4{font-family:'Syne',sans-serif}
 .reminder-check svg{width:12px;height:12px;fill:white;opacity:0}
 .reminder-check.checked svg{opacity:1}
 .reminder-body{flex:1;min-width:0}
-.reminder-title{font-size:14px;color:var(--text)}
+.reminder-title{overflow-wrap:anywhere;font-size:14px;color:var(--text)}
 .reminder-when{font-size:11px;color:var(--amber);display:flex;align-items:center;gap:4px;margin-top:4px}
 .reminder-when.past{color:var(--red)}
 .reminder-edit,.reminder-delete{background:none;border:none;color:var(--text3);cursor:pointer;padding:4px;flex-shrink:0;display:flex}
@@ -346,7 +346,7 @@ h1,h2,h3,h4{font-family:'Syne',sans-serif}
 .note-title-input{font-family:'Syne',sans-serif;font-size:14px;font-weight:700}
 .note-title-input::placeholder,.note-edit-textarea::placeholder{color:var(--text3);font-weight:400}
 .note-edit-textarea{font-family:'DM Sans',sans-serif;font-size:13px;line-height:1.5;resize:none;overflow:hidden;white-space:pre-wrap;word-break:break-word}
-.note-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text)}
+.note-title{overflow-wrap:anywhere;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text)}
 .note-text{font-size:13px;line-height:1.5;color:var(--text);white-space:pre-wrap;word-break:break-word;flex:1}
 .note-footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .note-date{font-size:11px;color:var(--text3)}
@@ -1386,7 +1386,7 @@ function taskCardHTML(t){
       <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
     </div>
     <div class="task-body">
-      <div class="task-title">${escapeHTML(t.title)}</div>
+      <div class="task-title">${escapeHTML(t.title)}${agentBadge(t)}</div>
       <div class="task-meta">${priorityFlag}${projHTML}${statusBadge}${tagsHTML}${dueHTML}${subHTML}${recurHTML}${estHTML}</div>
     </div>
     <div class="task-actions">
@@ -1939,7 +1939,7 @@ try{ quickOpen = localStorage.getItem('quickOpen')!=='0'; }catch(e){}
 function quickItemHTML(q){
   return `<div class="reminder-item quick-item ${q.done?'done':''}">
       <div class="reminder-check ${q.done?'checked':''}" data-id="${q.id}"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
-      <div class="reminder-body"><div class="reminder-title">${escapeHTML(q.title)}</div></div>
+      <div class="reminder-body"><div class="reminder-title">${escapeHTML(q.title)}${agentBadge(q)}</div></div>
       <button class="reminder-delete" data-id="${q.id}" title="Eliminar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
       </button>
@@ -2252,7 +2252,7 @@ function noteCardHTML(n){
     ${titleHTML}
     <div class="note-text">${escapeHTML(n.content)}</div>
     <div class="note-footer">
-      <span class="note-date">${dateLabel}</span>
+      <span class="note-date">${dateLabel}${agentBadge(n)}</span>
       <div class="note-footer-actions">
         <button class="note-edit" data-id="${n.id}" title="Editar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -2264,6 +2264,9 @@ function noteCardHTML(n){
     </div>
   </div>`;
 }
+
+// Marca lo que creó Muse por la API (source = 'agente').
+const agentBadge = x => x.source==='agente' ? ' <span role="img" aria-label="Creada por Muse" title="Creada por Muse" style="font-size:12px">🤖</span>' : '';
 
 function escapeHTML(s){
   const div = document.createElement('div');

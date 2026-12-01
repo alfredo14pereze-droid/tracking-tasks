@@ -4,6 +4,9 @@ export function escapeHTML(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Marca lo que creó Muse por la API (source = 'agente').
+export const agentBadge = x => x.source === 'agente' ? ' <span class="agent-badge" role="img" aria-label="Creada por Muse" title="Creada por Muse">🤖</span>' : '';
+
 const TZ = 'America/Monterrey';
 
 // Hoy como YYYY-MM-DD en Monterrey.

@@ -1,8 +1,8 @@
 // Notas (tabla notes: title opcional, content). Mosaico de 2 columnas (1 en móvil) con edición en el lugar,
 // como en la clásica: cada nota recuerda su columna para no brincar al editar; ⌘/Ctrl+Enter guarda, Esc cancela.
-import { dbPost, dbPatch, dbDelete, safeGet } from '../db.js?v=202611281942';
-import { escapeHTML, showToast, icon } from '../util.js?v=202611281942';
-import { uploadPhotos, removePhotos, fillPhotos, thumbsHTML, photoButton } from '../fotos.js?v=202611281942';
+import { dbPost, dbPatch, dbDelete, safeGet } from '../db.js?v=202612011005';
+import { escapeHTML, agentBadge, showToast, icon } from '../util.js?v=202612011005';
+import { uploadPhotos, removePhotos, fillPhotos, thumbsHTML, photoButton } from '../fotos.js?v=202612011005';
 
 let notes = [], editing = null, search = '';
 let pending = [];          // fotos elegidas para la nota nueva (File)
@@ -37,7 +37,7 @@ function card(n) {
     ${n.title ? `<h2 style="font-size:16px;overflow-wrap:anywhere">${escapeHTML(n.title)}</h2>` : ''}
     ${n.content ? `<div class="note-text">${escapeHTML(n.content)}</div>` : ''}
     ${thumbsHTML(n.images)}
-    <div class="card-head"><span class="small">${escapeHTML(when)}</span>
+    <div class="card-head"><span class="small">${escapeHTML(when)}${agentBadge(n)}</span>
       <span style="display:flex;gap:4px"><button type="button" class="icon-btn sm" data-nedit aria-label="Editar nota o cambiarle el título" title="Editar o cambiar título">${icon('edit')}</button><button type="button" class="icon-btn sm" data-ndel aria-label="Eliminar nota">${icon('trash')}</button></span></div>
   </div>`;
 }

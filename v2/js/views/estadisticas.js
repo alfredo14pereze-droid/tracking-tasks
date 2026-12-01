@@ -1,6 +1,6 @@
 // Estadísticas de tareas — mismas métricas que la clásica (renderStatsView + updateStreak).
-import { escapeHTML, localDate } from '../util.js?v=202611281942';
-import * as K from '../tareas.js?v=202611281942';
+import { escapeHTML, localDate } from '../util.js?v=202612011005';
+import * as K from '../tareas.js?v=202612011005';
 
 let root = null;
 

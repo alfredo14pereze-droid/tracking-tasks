@@ -1,0 +1,490 @@
+openapi: 3.1.0
+info:
+  title: TaskTracker · API para Muse
+  version: 1.0.0
+  description: |
+    API controlada del tracker de Alfredo. Permite consultar y crear, y cambiar el estado,
+    la fecha o la prioridad de una tarea. No permite borrar.
+    Las fechas usan YYYY-MM-DD; "hoy" es la fecha de America/Monterrey.
+    Se rechaza (400) cualquier campo o parámetro que no esté documentado.
+servers:
+  - url: https://citlxgjcshjckxybgist.supabase.co/functions/v1/agent-api
+security:
+  - bearerAuth: []
+tags:
+  - name: Tareas
+  - name: Captura
+  - name: Consulta
+
+paths:
+  /today:
+    get:
+      operationId: getToday
+      tags: [Tareas]
+      summary: Tareas de hoy y tareas rápidas
+      description: |
+        Mismo criterio que la vista Hoy: de hoy, vencidas, sin fecha, en progreso, recurrentes de hoy,
+        con fecha límite a 7 días o menos, y las cerradas hoy. Abiertas primero, por prioridad efectiva.
+        Incluye todas las tareas rápidas (revisa "done"). Solo lee: las repeticiones las genera la app al abrirse.
+      responses:
+        '200':
+          description: Lo de hoy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date, tasks, quick_tasks]
+                properties:
+                  date: { type: string, format: date }
+                  tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+                  quick_tasks: { type: array, items: { $ref: '#/components/schemas/QuickTask' } }
+              example:
+                date: '2026-12-01'
+                tasks:
+                  - &task
+                    id: 3f2b8c1e-5a4d-4c7b-9e21-6d0f8a7b1c23
+                    title: Enviar cotización
+                    notes: Incluir tiempos de entrega
+                    project_id: trabajo
+                    status: todo
+                    priority: high
+                    effective_priority: high
+                    due_date: '2026-12-01'
+                    due_time: null
+                    start_date: null
+                    end_date: null
+                    is_recurring: false
+                    recurrence: null
+                    estimated_minutes: null
+                    completed_at: null
+                    created_at: '2026-12-01T15:04:05.000Z'
+                    source: agente
+                quick_tasks:
+                  - &quick
+                    id: 8a1d6f30-2b9c-4e5f-8d7a-1c2b3d4e5f60
+                    title: Comprar pilas
+                    done: false
+                    completed_at: null
+                    created_at: '2026-12-01T15:10:00.000Z'
+                    source: agente
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [Tareas]
+      summary: Buscar tareas por estado y fecha
+      description: Ordenadas por due_date (sin fecha al final). Con from o to no salen las tareas sin fecha.
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/Status' }, example: todo }
+        - name: from
+          in: query
+          description: due_date desde (incluida)
+          schema: { type: string, format: date }
+          example: '2026-12-01'
+        - name: to
+          in: query
+          description: due_date hasta (incluida); no puede ser antes de from
+          schema: { type: string, format: date }
+          example: '2026-12-07'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+          example: 20
+      responses:
+        '200':
+          description: Tareas encontradas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks]
+                properties:
+                  tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+              example:
+                tasks: [*task]
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    post:
+      operationId: createTask
+      tags: [Tareas]
+      summary: Crear una tarea
+      description: Siempre se crea con status "todo" y source "agente".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskCreate' }
+            example:
+              title: Enviar cotización
+              due_date: '2026-12-01'
+              priority: high
+              project_id: trabajo
+              notes: Incluir tiempos de entrega
+      responses:
+        '201':
+          description: Tarea creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskResponse' }
+              example: { task: *task }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /tasks/{id}:
+    patch:
+      operationId: updateTask
+      tags: [Tareas]
+      summary: Cambiar estado, fecha o prioridad de una tarea
+      description: |
+        Usa un id obtenido antes de esta API. Confirma con Alfredo antes de usar status "missed".
+        Al pasar a done o missed se guarda la hora de cierre; al reabrir se limpia. Al completar una recurrente
+        se crea la siguiente repetición, igual que en la app.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          example: 3f2b8c1e-5a4d-4c7b-9e21-6d0f8a7b1c23
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskUpdate' }
+            example: { due_date: '2026-12-02', priority: medium }
+      responses:
+        '200':
+          description: Tarea actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaskResponse' }
+              example:
+                task:
+                  id: 3f2b8c1e-5a4d-4c7b-9e21-6d0f8a7b1c23
+                  title: Enviar cotización
+                  notes: Incluir tiempos de entrega
+                  project_id: trabajo
+                  status: todo
+                  priority: medium
+                  effective_priority: medium
+                  due_date: '2026-12-02'
+                  due_time: null
+                  start_date: null
+                  end_date: null
+                  is_recurring: false
+                  recurrence: null
+                  estimated_minutes: null
+                  completed_at: null
+                  created_at: '2026-12-01T15:04:05.000Z'
+                  source: agente
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /quick-tasks:
+    post:
+      operationId: createQuickTask
+      tags: [Captura]
+      summary: Crear una tarea rápida (solo texto)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 300, description: Texto de la tarea rápida }
+            example: { title: Comprar pilas }
+      responses:
+        '201':
+          description: Tarea rápida creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quick_task]
+                properties:
+                  quick_task: { $ref: '#/components/schemas/QuickTask' }
+              example: { quick_task: *quick }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /notes:
+    post:
+      operationId: createNote
+      tags: [Captura]
+      summary: Crear una nota
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                title: { type: [string, 'null'], maxLength: 300 }
+                content: { type: string, minLength: 1, maxLength: 10000 }
+            example: { title: Ideas para la junta, content: Revisar precios y tiempos de entrega. }
+      responses:
+        '201':
+          description: Nota creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [note]
+                properties:
+                  note: { $ref: '#/components/schemas/Note' }
+              example:
+                note:
+                  id: c4e7a910-6b3d-4f28-a5c1-9d8e7f6a5b40
+                  title: Ideas para la junta
+                  content: Revisar precios y tiempos de entrega.
+                  created_at: '2026-12-01T16:00:00.000Z'
+                  source: agente
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /goals:
+    get:
+      operationId: getGoals
+      tags: [Consulta]
+      summary: Consultar objetivos (solo lectura)
+      description: Todos los objetivos, incluidos los completados y los de periodos anteriores (revisa created_at).
+      responses:
+        '200':
+          description: Objetivos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [goals]
+                properties:
+                  goals: { type: array, items: { $ref: '#/components/schemas/Goal' } }
+              example:
+                goals:
+                  - id: 5b0c9d8e-7f6a-4b5c-8d3e-2f1a0b9c8d7e
+                    title: Leer 2 libros
+                    period: month
+                    status: active
+                    is_critical: false
+                    completed_at: null
+                    created_at: '2026-12-01T14:00:00.000Z'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /habits:
+    get:
+      operationId: getHabits
+      tags: [Consulta]
+      summary: Consultar hábitos y su avance de esta semana (solo lectura)
+      responses:
+        '200':
+          description: Hábitos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [week_start, habits]
+                properties:
+                  week_start: { type: string, format: date, description: Lunes de la semana actual }
+                  habits: { type: array, items: { $ref: '#/components/schemas/Habit' } }
+              example:
+                week_start: '2026-11-30'
+                habits:
+                  - id: 9e8d7c6b-5a4f-4e3d-a2c1-b0a9f8e7d6c5
+                    title: Gym
+                    target_per_week: 4
+                    created_at: '2026-09-10T14:00:00.000Z'
+                    days: [0, 1]
+                    count: 2
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/Upstream' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: AGENT_TOKEN. Se guarda en la configuración de Muse, nunca en este archivo ni en el prompt.
+
+  schemas:
+    Status:
+      type: string
+      enum: [todo, in_progress, done, missed]
+      description: todo = pendiente · in_progress = en progreso · done = completada · missed = no completada
+    Priority:
+      type: string
+      enum: [critical, high, medium, low]
+    ProjectId:
+      type: string
+      enum: [trabajo, personal, fitness, proyectos]
+      description: Categoría fija de la app (no es un UUID)
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        due_date: { type: [string, 'null'], format: date }
+        priority: { $ref: '#/components/schemas/Priority', default: medium }
+        project_id:
+          oneOf:
+            - { $ref: '#/components/schemas/ProjectId' }
+            - { type: 'null' }
+        notes: { type: [string, 'null'], maxLength: 5000 }
+    TaskUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        status: { $ref: '#/components/schemas/Status' }
+        due_date:
+          type: [string, 'null']
+          format: date
+          description: null quita la fecha (no se permite en recurrentes ni en tareas con start_date)
+        priority: { $ref: '#/components/schemas/Priority' }
+    Task:
+      type: object
+      required: [id, title, status, priority, source]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        notes: { type: [string, 'null'] }
+        project_id: { type: [string, 'null'], description: 'trabajo, personal, fitness o proyectos' }
+        status: { $ref: '#/components/schemas/Status' }
+        priority: { type: [string, 'null'], description: Prioridad guardada }
+        effective_priority: { type: [string, 'null'], description: La que muestra la app; en tareas con fecha límite depende de los días que faltan }
+        due_date: { type: [string, 'null'], format: date }
+        due_time: { type: [string, 'null'], description: 'HH:MM:SS' }
+        start_date: { type: [string, 'null'], format: date, description: 'Si existe, due_date es la fecha límite' }
+        end_date: { type: [string, 'null'], format: date, description: Fin de la recurrencia }
+        is_recurring: { type: boolean }
+        recurrence: { type: [string, 'null'], description: 'daily, weekdays, weekly, monthly, monthday:N o custom:0,2,4 (0 = domingo)' }
+        estimated_minutes: { type: [integer, 'null'] }
+        completed_at: { type: [string, 'null'], format: date-time, description: Hora de cierre (done o missed) }
+        created_at: { type: string, format: date-time }
+        source: { type: string, description: app o agente }
+    TaskResponse:
+      type: object
+      required: [task]
+      properties:
+        task: { $ref: '#/components/schemas/Task' }
+    QuickTask:
+      type: object
+      required: [id, title, done, source]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        done: { type: boolean }
+        completed_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        source: { type: string, description: app o agente }
+    Note:
+      type: object
+      required: [id, content, source]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: [string, 'null'] }
+        content: { type: string }
+        created_at: { type: string, format: date-time }
+        source: { type: string, description: app o agente }
+    Goal:
+      type: object
+      required: [id, title, period, status]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        period: { type: string, description: 'week, month o year' }
+        status: { type: string, description: active o done }
+        is_critical: { type: [boolean, 'null'] }
+        completed_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    Habit:
+      type: object
+      required: [id, title, days, count]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        target_per_week: { type: [integer, 'null'] }
+        created_at: { type: string, format: date-time }
+        days:
+          type: array
+          description: Días cumplidos esta semana (0 = lunes … 6 = domingo)
+          items: { type: integer, minimum: 0, maximum: 6 }
+        count: { type: integer, description: Veces cumplido esta semana }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+
+  responses:
+    BadRequest:
+      description: Campo, parámetro o valor no válido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: due_date debe ser una fecha válida YYYY-MM-DD }
+    Unauthorized:
+      description: Falta el token o no es correcto
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: No autorizado }
+    NotFound:
+      description: La tarea no existe
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: No existe una tarea con ese id }
+    Conflict:
+      description: Choca con otra repetición de la misma tarea en esa fecha
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Ya existe una tarea igual en esa fecha }
+    TooLarge:
+      description: El cuerpo es demasiado grande
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: El cuerpo es demasiado grande }
+    Upstream:
+      description: Falló la operación. Si era un alta, consulta antes de reintentar para no duplicarla.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: No se pudo completar la operación }
+    NotConfigured:
+      description: Faltan secrets de la función o la migración
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Falta correr la migración 2026-12-agent-source.sql }

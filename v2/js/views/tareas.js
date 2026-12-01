@@ -1,6 +1,6 @@
 // Tareas: Hoy, Orden del día, Mañana, Próximas, Sin completar, Todas, Pasadas y categorías.
-import { escapeHTML, localDate, todayStr, daysUntil, showToast, icon, openModal, closeModal } from '../util.js?v=202611281942';
-import * as K from '../tareas.js?v=202611281942';
+import { escapeHTML, agentBadge, localDate, todayStr, daysUntil, showToast, icon, openModal, closeModal } from '../util.js?v=202612011005';
+import * as K from '../tareas.js?v=202612011005';
 
 const { T } = K;
 const VIEWS = { today: 'Hoy', order: 'Orden del día', tomorrow: 'Mañana', upcoming: 'Próximas', missed: 'Sin completar', all: 'Todas', past: 'Pasadas' };
@@ -54,7 +54,7 @@ function cardHTML(t) {
   return `<div class="tcard ${st2}" data-id="${escapeHTML(t.id)}">
     <button type="button" class="check ${st2 === 'done' ? 'done' : st2 === 'missed' ? 'missed' : st2 === 'progress' ? 'progress' : ''}" data-check aria-label="${K.isClosed(t) ? 'Reabrir' : 'Completar'}: ${escapeHTML(t.title)}">${st2 === 'done' ? icon('check', 3) : st2 === 'missed' ? icon('x', 3) : ''}</button>
     <button type="button" class="tcard-main" data-edit>
-      <span class="task-title">${escapeHTML(t.title)}</span>
+      <span class="task-title">${escapeHTML(t.title)}${agentBadge(t)}</span>
       ${meta.length ? `<span class="task-meta${overdue ? ' late' : ''}">${escapeHTML(meta.join(' · '))}</span>` : ''}
     </button>
     ${badge(t)}
@@ -69,7 +69,7 @@ function quickHTML() {
   const pending = T.quick.filter(q => !q.done), done = T.quick.filter(q => q.done);
   const item = q => `<div class="qitem${q.done ? ' done' : ''}">
     <button type="button" class="check check-sm ${q.done ? 'done' : ''}" data-qtoggle="${escapeHTML(q.id)}" aria-label="${q.done ? 'Desmarcar' : 'Marcar'}: ${escapeHTML(q.title)}">${q.done ? icon('check', 3) : ''}</button>
-    <span class="qtitle">${escapeHTML(q.title)}</span>
+    <span class="qtitle">${escapeHTML(q.title)}${agentBadge(q)}</span>
     <button type="button" class="icon-btn sm" data-qdel="${escapeHTML(q.id)}" aria-label="Borrar ${escapeHTML(q.title)}">${icon('x')}</button></div>`;
   return `<details class="card quick" ${open ? 'open' : ''} data-quick>
     <summary class="card-head"><h2>Tareas rápidas${pending.length ? ` <span class="chip chip-plain">${pending.length}</span>` : ''}</h2><span class="muted" style="font-size:13px">${open ? 'Ocultar' : 'Mostrar'}</span></summary>
@@ -132,7 +132,7 @@ function orderHTML() {
   const row = (t, n, isClosed) => `<div class="oitem${isClosed ? ' closed' : ''}" data-id="${escapeHTML(t.id)}">
     ${isClosed ? '' : `<span class="ohandle" aria-hidden="true" title="Arrastra para ordenar"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><span class="onum">${n}</span>`}
     <button type="button" class="check ${t.status === 'done' ? 'done' : t.status === 'missed' ? 'missed' : ''}" data-check aria-label="${isClosed ? 'Reabrir' : 'Completar'}: ${escapeHTML(t.title)}">${t.status === 'done' ? icon('check', 3) : t.status === 'missed' ? icon('x', 3) : ''}</button>
-    <button type="button" class="tcard-main" data-edit><span class="task-title">${escapeHTML(t.title)}</span>${dueText(t) ? `<span class="task-meta">${escapeHTML(dueText(t))}</span>` : ''}</button>
+    <button type="button" class="tcard-main" data-edit><span class="task-title">${escapeHTML(t.title)}${agentBadge(t)}</span>${dueText(t) ? `<span class="task-meta">${escapeHTML(dueText(t))}</span>` : ''}</button>
     ${isClosed ? '' : `<span class="order-move"><button type="button" class="icon-btn sm" data-omove="-1" aria-label="Subir ${escapeHTML(t.title)}">${icon('up')}</button><button type="button" class="icon-btn sm" data-omove="1" aria-label="Bajar ${escapeHTML(t.title)}">${icon('down')}</button></span>`}
     ${isClosed ? '' : badge(t)}
   </div>`;
