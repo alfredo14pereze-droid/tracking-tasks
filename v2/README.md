@@ -162,3 +162,12 @@ Las migraciones de `sql/` las corre Alfredo a mano en el SQL Editor de Supabase.
   muestra con URLs firmadas (1 h) y abre en grande al tocar. Notas pueden ser solo foto. Buscador siempre visible
   (sin acentos ni mayúsculas).
 
+
+### Plan 2027 (11-dic-2026) · `sql/2026-12-11-plan-2027.sql`
+- Ruta `#plan` (barra lateral y Más), vista `js/views/plan.js`, estilos `.pl-*` al final de `css/theme.css`.
+- Tablero del plan anual: 3 accionables por día, hábitos (los de Flowday: `habits` + `habit_weeks`, solo la semana actual
+  se puede marcar), semana (resultado, accionables, revisión y "Copiar resumen"), entregables por mes (dic-2026 a dic-2027,
+  vienen del plan en `DEF` hasta que los editas), métricas con ritmo (raya = avance parejo del año) y ruta de 6 cursos.
+- Tabla `plan_data` (kind dia|semana|mes|metrica|config + key + data jsonb, unique por usuario). Upsert con
+  `on_conflict=user_id,kind,key`. Sin la tabla, la vista avisa y no guarda.
+- Prueba sin Supabase: `.claude/harness/plan.html` (sesión y PostgREST simulados) con el servidor `tasktracker`.

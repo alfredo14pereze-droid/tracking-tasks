@@ -1,5 +1,5 @@
 // Secciones que todavía no existen en v2: explican en qué fase llegan y llevan a la versión clásica.
-import { escapeHTML, icon } from '../util.js?v=202612011005';
+import { escapeHTML, icon } from '../util.js?v=202612111744';
 
 export const SECTIONS = {
   calendario: { title: 'Calendario', phase: 'Por ahora sigue en la versión clásica.' },
@@ -7,7 +7,8 @@ export const SECTIONS = {
   notas:      { title: 'Notas', phase: '' },
   recordatorios: { title: 'Recordatorios', phase: '' },
   estadisticas: { title: 'Estadísticas', phase: '' },
-  notificaciones: { title: 'Notificaciones', phase: '' }
+  notificaciones: { title: 'Notificaciones', phase: '' },
+  plan: { title: 'Plan 2027', phase: '' }
 };
 
 export function render(el, route) {
@@ -28,6 +29,7 @@ export function renderMore(el) {
   el.innerHTML = `<div class="page">
     <h1 class="hello" style="font-size:28px">Más</h1>
     <nav class="card more-list" aria-label="Más secciones">
+      ${link('plan', 'objetivos')}
       ${link('calendario', 'calendario')}
       ${link('objetivos', 'objetivos')}
       ${link('recordatorios', 'bell')}
