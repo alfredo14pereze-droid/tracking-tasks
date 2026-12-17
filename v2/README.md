@@ -65,6 +65,10 @@ Mockup aprobado: https://claude.ai/artifact/MF6JxKFjrLfreUh93XYZCz
    - Finanzas: "Sugerir categorías" en Apple Pay por revisar y "Estado de cuenta (PDF)" (`views/estado.js`).
    - Comidas: "Ideas a mi medida (IA)" — la función filtra pescado/mariscos además del prompt.
    - Inicio: "Tu semana" (resumen semanal, caché por semana).
+9. ✅ Cantidad alterna en recurrentes (16-dic-2026, `sql/2026-12-16-cantidad-alterna.sql`): columna `tasks.alt_amounts`
+   = `"1,2@AAAA-MM-DD"` (el primer valor toca esa fecha y rota día con día). La tarjeta muestra «· toca N» según la
+   fecha de cada copia (`altAmountFor` en `js/tareas.js`). Se copia a la serie (SERIES_FIELDS) y solo se manda al
+   guardar si se usa. Primer uso: Neotrex (1 el 16-dic, 2 el 17-dic…).
 
 ## Conectar Whoop (una vez)
 1. Corre `sql/2026-11-03-ejercicio-whoop.sql`.

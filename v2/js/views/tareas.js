@@ -1,6 +1,6 @@
 // Tareas: Hoy, Orden del día, Mañana, Próximas, Sin completar, Todas, Pasadas y categorías.
-import { escapeHTML, agentBadge, localDate, todayStr, daysUntil, showToast, icon, openModal, closeModal } from '../util.js?v=202612111744';
-import * as K from '../tareas.js?v=202612111744';
+import { escapeHTML, agentBadge, localDate, todayStr, daysUntil, showToast, icon, openModal, closeModal } from '../util.js?v=202612162010';
+import * as K from '../tareas.js?v=202612162010';
 
 const { T } = K;
 const VIEWS = { today: 'Hoy', order: 'Orden del día', tomorrow: 'Mañana', upcoming: 'Próximas', missed: 'Sin completar', all: 'Todas', past: 'Pasadas' };
@@ -37,6 +37,7 @@ function badge(t) {
   const p = K.effPriority(t);
   return p === 'critical' ? '<span class="chip chip-alert">Crítica</span>' : p === 'high' ? '<span class="chip chip-soft">Alta</span>' : '';
 }
+export const altTag = t => { const a = K.altAmountFor(t); return a ? ` <span class="alt-amt">· toca ${escapeHTML(a)}</span>` : ''; };
 function cardHTML(t) {
   const st2 = t.status === 'done' ? 'done' : t.status === 'missed' ? 'missed' : t.status === 'in_progress' ? 'progress' : '';
   const subs = T.subtasks.filter(s => s.task_id === t.id);
@@ -54,7 +55,7 @@ function cardHTML(t) {
   return `<div class="tcard ${st2}" data-id="${escapeHTML(t.id)}">
     <button type="button" class="check ${st2 === 'done' ? 'done' : st2 === 'missed' ? 'missed' : st2 === 'progress' ? 'progress' : ''}" data-check aria-label="${K.isClosed(t) ? 'Reabrir' : 'Completar'}: ${escapeHTML(t.title)}">${st2 === 'done' ? icon('check', 3) : st2 === 'missed' ? icon('x', 3) : ''}</button>
     <button type="button" class="tcard-main" data-edit>
-      <span class="task-title">${escapeHTML(t.title)}${agentBadge(t)}</span>
+      <span class="task-title">${escapeHTML(t.title)}${altTag(t)}${agentBadge(t)}</span>
       ${meta.length ? `<span class="task-meta${overdue ? ' late' : ''}">${escapeHTML(meta.join(' · '))}</span>` : ''}
     </button>
     ${badge(t)}
@@ -132,7 +133,7 @@ function orderHTML() {
   const row = (t, n, isClosed) => `<div class="oitem${isClosed ? ' closed' : ''}" data-id="${escapeHTML(t.id)}">
     ${isClosed ? '' : `<span class="ohandle" aria-hidden="true" title="Arrastra para ordenar"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><span class="onum">${n}</span>`}
     <button type="button" class="check ${t.status === 'done' ? 'done' : t.status === 'missed' ? 'missed' : ''}" data-check aria-label="${isClosed ? 'Reabrir' : 'Completar'}: ${escapeHTML(t.title)}">${t.status === 'done' ? icon('check', 3) : t.status === 'missed' ? icon('x', 3) : ''}</button>
-    <button type="button" class="tcard-main" data-edit><span class="task-title">${escapeHTML(t.title)}${agentBadge(t)}</span>${dueText(t) ? `<span class="task-meta">${escapeHTML(dueText(t))}</span>` : ''}</button>
+    <button type="button" class="tcard-main" data-edit><span class="task-title">${escapeHTML(t.title)}${altTag(t)}${agentBadge(t)}</span>${dueText(t) ? `<span class="task-meta">${escapeHTML(dueText(t))}</span>` : ''}</button>
     ${isClosed ? '' : `<span class="order-move"><button type="button" class="icon-btn sm" data-omove="-1" aria-label="Subir ${escapeHTML(t.title)}">${icon('up')}</button><button type="button" class="icon-btn sm" data-omove="1" aria-label="Bajar ${escapeHTML(t.title)}">${icon('down')}</button></span>`}
     ${isClosed ? '' : badge(t)}
   </div>`;
@@ -311,8 +312,16 @@ export function openTaskModal(id, onSaved, prefill = {}) {
     title: t?.title || '', priority: t?.priority || '', mode: t && K.isRangeTask(t) ? 'deadline' : 'exact',
     due: t?.due_date || prefill.due || '', time: t?.due_time ? t.due_time.slice(0, 5) : '', start: t?.start_date || '',
     remind: !!t?.remind_day_before, recur: '', days: [], monthDay: '', endDate: t?.end_date || '', category: t?.category || '',
-    est: t?.estimated_minutes || ''
+    est: t?.estimated_minutes || '', alt: '', altStart: ''
   };
+  const alt0 = K.parseAlt(t?.alt_amounts);
+  if (alt0) {
+    f.alt = alt0.values.join(', ');
+    // El campo pide "qué toca hoy": se recorre el patrón para que empiece en lo de hoy.
+    const today = todayStr(), cur = K.altAmountFor(t, today), i = alt0.values.indexOf(cur);
+    if (i > 0) f.alt = [...alt0.values.slice(i), ...alt0.values.slice(0, i)].join(', ');
+    f.altStart = today;
+  }
   if (t?.recurrence) {
     const legacy = K.legacyRecurrenceToDays(t.recurrence, t.due_date);
     if (t.recurrence.startsWith('custom:')) { f.recur = 'custom'; f.days = t.recurrence.slice(7).split(',').filter(x => x !== '').map(Number); }
@@ -346,6 +355,9 @@ export function openTaskModal(id, onSaved, prefill = {}) {
     ${f.recur === 'monthday' ? `<div class="row2" style="align-items:end"><div><label class="flabel" for="fMDay">Día del mes</label><input class="field" id="fMDay" type="number" min="1" max="31" step="1" enterkeyhint="done" value="${escapeHTML(String(f.monthDay))}" placeholder="10"></div>
       <p class="small" style="margin:0 0 10px">${f.monthDay ? `Se repite el día ${escapeHTML(String(f.monthDay))} de cada mes${Number(f.monthDay) > 28 ? ' (en meses más cortos, el último día)' : ''}.` : 'Ej. 10 = el 10 de cada mes.'}</p></div>` : ''}
     ${f.recur === 'custom' ? `<div class="days7" role="group" aria-label="Días">${DAY_BTNS.map(([d, l]) => `<button type="button" data-day="${d}" aria-pressed="${f.days.includes(d)}" aria-label="${['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][d]}">${l}</button>`).join('')}</div>` : ''}
+    ${f.recur ? `<label class="flabel" for="fAlt">Cantidad que alterna <span class="muted">(opcional)</span></label>
+      <input class="field" id="fAlt" maxlength="60" autocomplete="off" placeholder="Ej. 1, 2" value="${escapeHTML(f.alt)}">
+      <p class="small" style="margin:4px 0 0">Separa con comas, empezando por lo que toca hoy. Ej. «1, 2» = hoy 1, mañana 2, luego 1… La tarea mostrará «toca 1» o «toca 2» según el día.</p>` : ''}
     ${f.recur ? `<label class="flabel" for="fEnd">Se repite hasta <span class="muted">(opcional)</span></label><input class="field" id="fEnd" type="date" value="${f.endDate}">` : ''}
     <div class="row2">
       <div><label class="flabel" for="fCat">Categoría</label><select class="field" id="fCat"><option value="">Sin categoría</option>${Object.entries(K.CATEGORIES).map(([k, v]) => `<option value="${k}"${f.category === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -357,6 +369,7 @@ export function openTaskModal(id, onSaved, prefill = {}) {
     if (v('fStart')) f.start = v('fStart').value;
     f.remind = v('fRemind').checked; if (v('fEnd')) f.endDate = v('fEnd').value;
     if (v('fMDay')) f.monthDay = v('fMDay').value;
+    if (v('fAlt')) { const a = v('fAlt').value.split(',').map(x => x.trim()).filter(Boolean).join(', '); if (a !== f.alt) f.altStart = todayStr(); f.alt = a; }
     f.category = v('fCat').value; f.est = v('fEst').value;
   };
   const rebind = () => {
@@ -391,11 +404,12 @@ export function openTaskModal(id, onSaved, prefill = {}) {
       f.remind && !f.due ? 'Para recordarte el día anterior, la tarea necesita fecha' :
       start && f.due && start > f.due ? 'El inicio no puede ser después de la fecha límite' :
       start && f.recur ? 'Una tarea recurrente no puede tener inicio; quita uno de los dos' :
+      f.recur && f.alt && (f.alt.split(',').length < 2 || /[@]/.test(f.alt)) ? 'La cantidad alterna necesita al menos dos valores separados por coma (ej. 1, 2)' :
       f.est && !/^\d{1,4}$/.test(String(f.est)) ? 'Los minutos deben ser un número' : '';
     if (err) return showToast(err, 'error');
     const btn = document.getElementById('fSave'); btn.disabled = true;
     try {
-      await K.saveTask(t?.id, { ...f, title, start });
+      await K.saveTask(t?.id, { ...f, title, start, alt: f.alt.replace(/\s+/g, '') });
       closeModal(); showToast(t ? 'Tarea actualizada' : 'Tarea creada');
       if (onSaved) onSaved(); else rerender();
     } catch (e) { btn.disabled = false; showToast('No se pudo guardar: ' + (e.message || '').slice(0, 120), 'error'); }

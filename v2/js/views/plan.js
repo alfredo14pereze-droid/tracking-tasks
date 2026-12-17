@@ -2,9 +2,9 @@
 // entregables por mes, métricas con ritmo y ruta de aprendizaje).
 // Datos en plan_data (kind/key/data jsonb, sql/2026-12-11-plan-2027.sql). Los hábitos son los de Flowday
 // (habits + habit_weeks): se marcan con toggleHabitDay, que solo escribe la semana actual.
-import { dbUpsert, safeGet } from '../db.js?v=202612111744';
-import { escapeHTML, localDate, weekKey, showToast, icon } from '../util.js?v=202612111744';
-import { toggleHabitDay } from '../habitos.js?v=202612111744';
+import { dbUpsert, safeGet } from '../db.js?v=202612162010';
+import { escapeHTML, localDate, weekKey, showToast, icon } from '../util.js?v=202612162010';
+import { toggleHabitDay } from '../habitos.js?v=202612162010';
 
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];

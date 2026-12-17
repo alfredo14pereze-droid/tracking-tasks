@@ -1,9 +1,9 @@
 // Tareas: datos, reglas y acciones. Port fiel de v1 (index.html): isTodayTask, rangos, recurrentes
 // (checkRecurring / spawnNextRecurring / shouldRecurOnDate), missed, pasar/duplicar a mañana,
-// "avancé hoy" y Orden del día. Mismas tablas y columnas; nada de esquema nuevo.
+// "avancé hoy" y Orden del día. Mismas tablas y columnas, más tasks.alt_amounts (cantidad alterna, 16-dic-2026).
 // Diferencia con v1: las acciones son optimistas (se ven al instante) con rollback + toast.
-import { dbGet, dbPost, dbPatch, dbDelete, safeGet } from './db.js?v=202612111744';
-import { localDate, todayStr, daysUntil, showToast } from './util.js?v=202612111744';
+import { dbGet, dbPost, dbPatch, dbDelete, safeGet } from './db.js?v=202612162010';
+import { localDate, todayStr, daysUntil, showToast } from './util.js?v=202612162010';
 
 export const T = { tasks: [], subtasks: [], quick: [], loaded: false, recurringChecked: false };
 
@@ -140,6 +140,21 @@ export function shouldRecurOnDate(t, d) {
   if (t.recurrence && t.recurrence.startsWith('custom:')) return t.recurrence.slice(7).split(',').filter(x => x !== '').map(Number).includes(day);
   return false;
 }
+// Cantidad alterna: alt_amounts = "1,2@2026-12-16" → el primer valor toca ese día y luego rota
+// (1, 2, 1, 2…). Se calcula con la fecha de cada copia, así que no hay que cambiar el título.
+export function parseAlt(a) {
+  const m = typeof a === 'string' && a.match(/^(.+)@(\d{4}-\d{2}-\d{2})$/);
+  if (!m) return null;
+  const values = m[1].split(',').map(x => x.trim()).filter(Boolean);
+  return values.length ? { values, start: m[2] } : null;
+}
+export function altAmountFor(t, dateStr = t.due_date) {
+  const a = parseAlt(t.alt_amounts);
+  if (!a || !dateStr) return null;
+  const days = Math.round((Date.parse(dateStr + 'T00:00:00Z') - Date.parse(a.start + 'T00:00:00Z')) / 864e5);
+  const n = a.values.length;
+  return a.values[((days % n) + n) % n];
+}
 const copyForDate = (t, dateStr) => {
   const { id, created_at, completed_at, ...rest } = t;
   return { ...rest, status: 'todo', due_date: dateStr, completed_at: null };
@@ -269,6 +284,9 @@ export async function saveTask(editingId, f) {
   const editing = editingId ? find(editingId) : null;
   if (!editing) { body.tags = []; body.position = T.tasks.length; }
   if (f.start) body.start_date = f.start; else if (editing && editing.start_date) body.start_date = null;
+  // Solo se manda si se usa (o se quita): así crear/editar sigue funcionando aunque falte la columna.
+  const alt = recurrence && f.alt ? `${f.alt}@${f.altStart || todayStr()}` : null;
+  if (alt) body.alt_amounts = alt; else if (editing && editing.alt_amounts) body.alt_amounts = null;
   if (f.remind) body.remind_day_before = true; else if (editing && editing.remind_day_before) body.remind_day_before = false;
   if (editing) {
     const prev = { ...editing };
@@ -286,7 +304,7 @@ export async function saveTask(editingId, f) {
 // Una recurrente es una serie de filas (una por día) con el mismo título. Al editar una, el cambio
 // se aplica a sus copias pendientes de hoy en adelante; si no, al cambiarle el título quedaban dos
 // series y se duplicaba cada día. Copias que ya no tocan (cambió la recurrencia o se quitó) se borran.
-const SERIES_FIELDS = ['title', 'priority', 'due_time', 'category', 'estimated_minutes', 'recurrence', 'end_date', 'remind_day_before', 'is_recurring'];
+const SERIES_FIELDS = ['title', 'priority', 'due_time', 'category', 'estimated_minutes', 'recurrence', 'end_date', 'remind_day_before', 'is_recurring', 'alt_amounts'];
 async function updateSeries(prev, now) {
   const today = todayStr();
   const sibs = T.tasks.filter(x => x.id !== now.id && x.is_recurring && x.title === prev.title && x.due_date && x.due_date >= today && (x.status === 'todo' || x.status === 'in_progress'));

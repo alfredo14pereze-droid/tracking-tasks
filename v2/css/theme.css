@@ -137,6 +137,7 @@ h1,h2{margin:0}
 .chip{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap;flex-shrink:0}
 .chip-alert{color:var(--alert);background:var(--alert-bg)}
 .chip-soft{color:var(--accent);background:var(--accent-soft)}
+.alt-amt{color:var(--accent);font-weight:700;white-space:nowrap}
 .chip-plain{color:var(--text-2);background:var(--line)}
 
 /* Tarjeta "Tu día" */

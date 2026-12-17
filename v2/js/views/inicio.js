@@ -1,12 +1,12 @@
 // Inicio: tareas de hoy (marcables), hábitos de la semana (marcables), finanzas y Whoop.
-import { safeGet, AuthError } from '../db.js?v=202612111744';
-import * as F from '../fin.js?v=202612111744';
-import * as K from '../tareas.js?v=202612111744';
-import { toggleHabitDay } from '../habitos.js?v=202612111744';
-import { ask, withBusy, aiLabel, cache } from '../ia.js?v=202612111744';
-import * as SA from '../salud.js?v=202612111744';
-import { openTaskModal } from './tareas.js?v=202612111744';
-import { escapeHTML, agentBadge, todayStr, localDate, daysUntil, weekKey, todayIdx, longDate, greeting, icon, showToast } from '../util.js?v=202612111744';
+import { safeGet, AuthError } from '../db.js?v=202612162010';
+import * as F from '../fin.js?v=202612162010';
+import * as K from '../tareas.js?v=202612162010';
+import { toggleHabitDay } from '../habitos.js?v=202612162010';
+import { ask, withBusy, aiLabel, cache } from '../ia.js?v=202612162010';
+import * as SA from '../salud.js?v=202612162010';
+import { openTaskModal, altTag } from './tareas.js?v=202612162010';
+import { escapeHTML, agentBadge, todayStr, localDate, daysUntil, weekKey, todayIdx, longDate, greeting, icon, showToast } from '../util.js?v=202612162010';
 
 const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
 const CATEGORY = { trabajo: 'Trabajo', personal: 'Personal', fitness: 'Fitness', proyectos: 'Proyectos' };
@@ -93,7 +93,7 @@ function taskRow(t) {
   return `<div class="task${st ? ' closed' : ''}">
     <button type="button" class="check ${st}" data-tcheck="${escapeHTML(t.id)}" aria-label="${stLabel}: ${escapeHTML(t.title)}${isClosed(t) ? ' (tocar para reabrir)' : ''}">${st === 'done' ? icon('check', 3) : st === 'missed' ? icon('x', 3) : ''}</button>
     <button type="button" class="task-main as-btn" data-tedit="${escapeHTML(t.id)}">
-      <span class="task-title">${escapeHTML(t.title)}${agentBadge(t)}</span>
+      <span class="task-title">${escapeHTML(t.title)}${altTag(t)}${agentBadge(t)}</span>
       ${meta.length ? `<span class="task-meta">${escapeHTML(meta.join(' · '))}</span>` : ''}
     </button>
     ${badge(t)}
